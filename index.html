@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F1EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="記帳">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>記帳</title>
+<style>
+  :root {
+    --bg: #F6F1EA;
+    --card: #FFFDF9;
+    --ink: #2E2A26;
+    --muted: #8A8178;
+    --line: #E6DED3;
+    --accent: #8C6A5D;      /* 柔和酒紅棕 */
+    --accent-soft: #EFE3DC;
+    --income: #5E7A6B;      /* 灰綠 */
+    --expense: #9A5B55;     /* 柔紅 */
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    font-size: 17px; }
+  body { padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom)); min-height: 100vh; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 15px; letter-spacing: .2em; font-weight: 500; color: var(--muted); text-align: center; margin: 8px 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .banner { background: var(--accent-soft); color: var(--accent); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .banner button { flex-shrink: 0; }
+  label.lbl { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; letter-spacing: .05em; }
+  label.lbl:first-child { margin-top: 0; }
+  .seg { display: flex; background: var(--bg); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 10px 0; border-radius: 9px; font-size: 16px; color: var(--muted); }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); font-weight: 600; }
+  .seg button.on.expense { color: var(--expense); }
+  .seg button.on.income { color: var(--income); }
+  #amount { width: 100%; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: transparent; font-size: 40px; padding: 6px 0; color: var(--ink); outline: none; font-variant-numeric: tabular-nums; }
+  #amount:focus { border-bottom-color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font-size: 15px; color: var(--ink); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input[type=date], input[type=text] { width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 12px; font-size: 16px; color: var(--ink); font-family: inherit; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 15px; font-size: 17px; background: var(--ink); color: #fff; margin-top: 18px; font-family: inherit; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.danger { background: transparent; color: var(--expense); border: 1px solid var(--expense); }
+  .row2 { display: flex; gap: 10px; } .row2 > * { flex: 1; }
+  .small { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 7px 12px; font-size: 14px; font-family: inherit; }
+  .toast { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); white-space: nowrap; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  .toast.show { opacity: .92; }
+  /* 清單 */
+  .month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .month-nav b { font-size: 20px; font-weight: 600; }
+  .month-nav button { border: 0; background: transparent; font-size: 26px; color: var(--muted); padding: 4px 14px; }
+  .sum { display: grid; grid-template-columns: 48px 1fr 1fr 1fr; gap: 4px 8px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .sum .h { font-size: 12px; color: var(--muted); text-align: right; }
+  .sum .cur { font-weight: 600; font-size: 14px; color: var(--muted); }
+  .sum .n { text-align: right; font-size: 15px; }
+  .inc { color: var(--income); } .exp { color: var(--expense); }
+  .day { font-size: 13px; color: var(--muted); margin: 16px 4px 6px; }
+  .item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; width: 100%; text-align: left; font-family: inherit; font-size: 16px; color: var(--ink); }
+  .item .cat { font-weight: 500; }
+  .item .note { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .item .amt { font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 10px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; font-size: 15px; }
+  /* 設定 */
+  .catrow { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .catrow:last-child { border-bottom: 0; }
+  .catrow .acts { display: flex; gap: 6px; }
+  .addrow { display: flex; gap: 8px; margin-top: 10px; }
+  .addrow input { flex: 1; }
+  h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+  .hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  select { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 10px; font-size: 16px; font-family: inherit; color: var(--ink); }
+  /* 底部導覽 */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,253,249,.96); border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 10; backdrop-filter: blur(8px); }
+  nav button { flex: 1; border: 0; background: transparent; padding: 12px 0 14px; font-size: 14px; color: var(--muted); font-family: inherit; letter-spacing: .1em; }
+  nav button.on { color: var(--ink); font-weight: 600; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MES COMPTES · 記帳</h1>
+
+  <!-- 記一筆 -->
+  <section id="page-add">
+    <div id="exportBanner" class="banner hidden">
+      <span id="exportBannerText"></span>
+      <button class="small" id="exportBannerBtn">去匯出</button>
+    </div>
+    <div class="card">
+      <div class="seg" id="typeSeg">
+        <button data-type="expense" class="on expense">支出</button>
+        <button data-type="income">收入</button>
+      </div>
+
+      <label class="lbl" for="amount">金額</label>
+      <input id="amount" class="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+
+      <label class="lbl">幣別</label>
+      <div class="seg" id="curSeg">
+        <button data-cur="TWD" class="on">台幣</button>
+        <button data-cur="EUR">歐元</button>
+        <button data-cur="THB">泰銖</button>
+      </div>
+
+      <label class="lbl">分類</label>
+      <div class="chips" id="catChips"></div>
+
+      <label class="lbl" for="date">日期</label>
+      <input id="date" type="date">
+
+      <label class="lbl" for="note">備註（選填）</label>
+      <input id="note" type="text" placeholder="例如：午餐、計程車" autocomplete="off">
+
+      <button class="btn" id="saveBtn">儲存</button>
+      <div id="editActions" class="hidden">
+        <div class="row2">
+          <button class="btn ghost" id="cancelEditBtn">取消</button>
+          <button class="btn danger" id="deleteBtn">刪除這筆</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 本月 -->
+  <section id="page-list" class="hidden">
+    <div class="month-nav">
+      <button id="prevMonth" aria-label="上個月">‹</button>
+      <b id="monthLabel"></b>
+      <button id="nextMonth" aria-label="下個月">›</button>
+    </div>
+    <div class="card" id="sumCard"></div>
+    <div id="list"></div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="page-settings" class="hidden">
+    <div class="card">
+      <h2>匯出 Excel</h2>
+      <div class="row2" style="align-items:center">
+        <select id="exportMonth"></select>
+        <button class="small" id="exportBtn" style="flex:0 0 auto;padding:10px 16px">下載 Excel</button>
+      </div>
+      <p class="hint">每月月初匯出上個月，這份 Excel 就是你的備份。資料只存在這台裝置的瀏覽器裡，換手機或清除瀏覽器資料前，請先匯出。</p>
+    </div>
+    <div class="card">
+      <h2>支出分類</h2>
+      <div id="catList-expense"></div>
+      <div class="addrow"><input type="text" id="newCat-expense" placeholder="新增支出分類"><button class="small" data-add="expense">新增</button></div>
+    </div>
+    <div class="card">
+      <h2>收入分類</h2>
+      <div id="catList-income"></div>
+      <div class="addrow"><input type="text" id="newCat-income" placeholder="新增收入分類"><button class="small" data-add="income">新增</button></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-page="add" class="on">記一筆</button>
+  <button data-page="list">本月</button>
+  <button data-page="settings">設定</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ===== 資料儲存（只存在這台裝置的瀏覽器） =====
+const KEY = 'mes-comptes-v1';
+const CURRENCIES = { TWD: '台幣', EUR: '歐元', THB: '泰銖' };
+const DEFAULT_CATS = {
+  expense: ['餐飲', '交通', '日用品', '居家', '健康運動', '學習', '旅行', '社交送禮', '其他'],
+  income: ['薪資', '投資', '其他收入'],
+};
+
+function loadData() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.records)) return d;
+  } catch (e) {}
+  return { records: [], categories: structuredClone(DEFAULT_CATS), lastCurrency: 'TWD', exportedMonths: [] };
+}
+let data = loadData();
+function saveData() { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+// 請瀏覽器盡量不要自動清掉資料
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// ===== 小工具 =====
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, '0');
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const monthOf = (dateStr) => dateStr.slice(0, 7);
+const shiftMonth = (ym, delta) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + delta, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const monthLabel = (ym) => { const [y, m] = ym.split('-'); return `${y} 年 ${Number(m)} 月`; };
+const fmt = (n, cur) => n.toLocaleString('zh-TW', { minimumFractionDigits: cur === 'TWD' ? 0 : 2, maximumFractionDigits: 2 });
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800); }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// ===== 頁面切換 =====
+function showPage(name) {
+  ['add', 'list', 'settings'].forEach((p) => $('page-' + p).classList.toggle('hidden', p !== name));
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.page === name));
+  if (name === 'list') renderList();
+  if (name === 'settings') renderSettings();
+  if (name === 'add') renderBanner();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.page !== 'add' && form.editingId) resetForm();
+  showPage(b.dataset.page);
+}));
+
+// ===== 記一筆 =====
+const form = { type: 'expense', currency: data.lastCurrency || 'TWD', category: null, editingId: null };
+
+function setSeg(segId, attr, value) {
+  document.querySelectorAll(`#${segId} button`).forEach((b) => {
+    const on = b.dataset[attr] === value;
+    b.classList.toggle('on', on);
+    if (segId === 'typeSeg') { b.classList.toggle('expense', on && value === 'expense'); b.classList.toggle('income', on && value === 'income'); }
+  });
+}
+function renderChips() {
+  const cats = data.categories[form.type];
+  // 編輯舊紀錄時，若分類已被刪除，仍顯示原分類
+  const list = form.category && !cats.includes(form.category) ? [...cats, form.category] : cats;
+  $('catChips').innerHTML = list.map((c) => `<button class="chip${c === form.category ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+}
+$('catChips').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  form.category = b.dataset.cat; renderChips();
+});
+$('typeSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (form.type !== b.dataset.type) { form.type = b.dataset.type; form.category = null; }
+  setSeg('typeSeg', 'type', form.type); renderChips();
+});
+$('curSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  form.currency = b.dataset.cur; setSeg('curSeg', 'cur', form.currency);
+});
+
+function parseAmount(s) {
+  const v = Number(String(s).replace(/[,\s]/g, '').replace('，', '.'));
+  return Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN;
+}
+
+$('saveBtn').addEventListener('click', () => {
+  const amount = parseAmount($('amount').value);
+  if (!(amount > 0)) { toast('請輸入金額'); $('amount').focus(); return; }
+  if (!form.category) { toast('請選一個分類'); return; }
+  const date = $('date').value || todayStr();
+  const rec = { type: form.type, amount, currency: form.currency, category: form.category, date, note: $('note').value.trim() };
+  if (form.editingId) {
+    const r = data.records.find((x) => x.id === form.editingId);
+    Object.assign(r, rec);
+    saveData(); toast('已更新');
+    resetForm(); showPage('list');
+    return;
+  }
+  data.records.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), createdAt: new Date().toISOString(), ...rec });
+  data.lastCurrency = form.currency;
+  saveData();
+  $('amount').value = ''; $('note').value = '';
+  toast(`已記下 ${form.category} ${fmt(amount, form.currency)} ${CURRENCIES[form.currency]}`);
+  renderBanner();
+});
+
+function resetForm() {
+  form.editingId = null; form.type = 'expense'; form.category = null; form.currency = data.lastCurrency || 'TWD';
+  $('amount').value = ''; $('note').value = ''; $('date').value = todayStr();
+  setSeg('typeSeg', 'type', form.type); setSeg('curSeg', 'cur', form.currency); renderChips();
+  $('saveBtn').textContent = '儲存'; $('editActions').classList.add('hidden');
+}
+function startEdit(id) {
+  const r = data.records.find((x) => x.id === id); if (!r) return;
+  form.editingId = id; form.type = r.type; form.currency = r.currency; form.category = r.category;
+  $('amount').value = r.amount; $('note').value = r.note || ''; $('date').value = r.date;
+  setSeg('typeSeg', 'type', r.type); setSeg('curSeg', 'cur', r.currency); renderChips();
+  $('saveBtn').textContent = '更新這筆'; $('editActions').classList.remove('hidden');
+  showPage('add');
+}
+$('cancelEditBtn').addEventListener('click', () => { resetForm(); showPage('list'); });
+$('deleteBtn').addEventListener('click', () => {
+  if (!confirm('確定要刪除這筆紀錄嗎？刪除後無法復原。')) return;
+  data.records = data.records.filter((x) => x.id !== form.editingId);
+  saveData(); toast('已刪除'); resetForm(); showPage('list');
+});
+
+// 上個月還沒匯出的提醒
+function renderBanner() {
+  const prev = shiftMonth(monthOf(todayStr()), -1);
+  const has = data.records.some((r) => monthOf(r.date) === prev);
+  const need = has && !data.exportedMonths.includes(prev);
+  $('exportBanner').classList.toggle('hidden', !need);
+  if (need) $('exportBannerText').textContent = `${monthLabel(prev)}還沒匯出備份`;
+}
+$('exportBannerBtn').addEventListener('click', () => { showPage('settings'); $('exportMonth').value = shiftMonth(monthOf(todayStr()), -1); });
+
+// ===== 本月清單 =====
+let viewMonth = monthOf(todayStr());
+$('prevMonth').addEventListener('click', () => { viewMonth = shiftMonth(viewMonth, -1); renderList(); });
+$('nextMonth').addEventListener('click', () => { viewMonth = shiftMonth(viewMonth, 1); renderList(); });
+
+function totalsFor(records) {
+  const t = {};
+  records.forEach((r) => {
+    t[r.currency] = t[r.currency] || { income: 0, expense: 0 };
+    t[r.currency][r.type] += r.amount;
+  });
+  Object.values(t).forEach((v) => { v.income = Math.round(v.income * 100) / 100; v.expense = Math.round(v.expense * 100) / 100; v.balance = Math.round((v.income - v.expense) * 100) / 100; });
+  return t;
+}
+function monthRecords(ym) {
+  return data.records.filter((r) => monthOf(r.date) === ym)
+    .sort((a, b) => (b.date.localeCompare(a.date)) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+}
+function renderList() {
+  $('monthLabel').textContent = monthLabel(viewMonth);
+  const recs = monthRecords(viewMonth);
+  const t = totalsFor(recs);
+  const curs = Object.keys(CURRENCIES).filter((c) => t[c]);
+  $('sumCard').innerHTML = curs.length
+    ? `<div class="sum"><span></span><span class="h">收入</span><span class="h">支出</span><span class="h">結餘</span>${curs.map((c) =>
+        `<span class="cur">${CURRENCIES[c]}</span><span class="n inc">${fmt(t[c].income, c)}</span><span class="n exp">${fmt(t[c].expense, c)}</span><span class="n">${fmt(t[c].balance, c)}</span>`).join('')}</div>`
+    : '<div class="hint" style="text-align:center">這個月還沒有紀錄</div>';
+  if (!recs.length) { $('list').innerHTML = ''; return; }
+  let html = '', lastDay = '';
+  recs.forEach((r) => {
+    if (r.date !== lastDay) {
+      lastDay = r.date; const d = new Date(r.date + 'T00:00:00');
+      html += `<div class="day">${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）</div>`;
+    }
+    const sign = r.type === 'income' ? '+' : '−';
+    html += `<button class="item" data-id="${r.id}"><div><div class="cat">${esc(r.category)}</div>${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}</div>` +
+      `<div class="amt ${r.type === 'income' ? 'inc' : 'exp'}">${sign}${fmt(r.amount, r.currency)} <small>${CURRENCIES[r.currency]}</small></div></button>`;
+  });
+  $('list').innerHTML = html;
+}
+$('list').addEventListener('click', (e) => { const b = e.target.closest('.item'); if (b) startEdit(b.dataset.id); });
+
+// ===== 設定：分類管理 =====
+function renderSettings() {
+  ['expense', 'income'].forEach((type) => {
+    const cats = data.categories[type];
+    $('catList-' + type).innerHTML = cats.map((c, i) =>
+      `<div class="catrow"><span>${esc(c)}</span><span class="acts">` +
+      `<button class="small" data-act="rename" data-type="${type}" data-i="${i}">改名</button>` +
+      `<button class="small" data-act="del" data-type="${type}" data-i="${i}">刪除</button></span></div>`).join('');
+  });
+  // 匯出月份選單：有紀錄的月份＋本月
+  const months = new Set(data.records.map((r) => monthOf(r.date)));
+  months.add(monthOf(todayStr()));
+  const sel = $('exportMonth'), keep = sel.value;
+  sel.innerHTML = [...months].sort().reverse().map((m) =>
+    `<option value="${m}">${monthLabel(m)}${data.exportedMonths.includes(m) ? '（已匯出）' : ''}</option>`).join('');
+  if (keep && months.has(keep)) sel.value = keep;
+}
+$('page-settings').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.add) {
+    const type = b.dataset.add, input = $('newCat-' + type), name = input.value.trim();
+    if (!name) return;
+    if (data.categories[type].includes(name)) { toast('這個分類已經有了'); return; }
+    data.categories[type].push(name); saveData(); input.value = ''; renderSettings(); renderChips(); toast('已新增');
+  } else if (b.dataset.act === 'rename') {
+    const type = b.dataset.type, i = Number(b.dataset.i), old = data.categories[type][i];
+    const name = (prompt('新的分類名稱', old) || '').trim();
+    if (!name || name === old) return;
+    if (data.categories[type].includes(name)) { toast('這個分類已經有了'); return; }
+    data.categories[type][i] = name;
+    data.records.forEach((r) => { if (r.type === type && r.category === old) r.category = name; }); // 舊紀錄一起改名
+    if (form.category === old) form.category = name;
+    saveData(); renderSettings(); renderChips(); toast('已改名');
+  } else if (b.dataset.act === 'del') {
+    const type = b.dataset.type, i = Number(b.dataset.i), name = data.categories[type][i];
+    if (data.categories[type].length <= 1) { toast('至少要留一個分類'); return; }
+    if (!confirm(`刪除分類「${name}」？\n已經記過的紀錄會保留原本的分類名稱。`)) return;
+    data.categories[type].splice(i, 1);
+    if (form.category === name && !form.editingId) form.category = null;
+    saveData(); renderSettings(); renderChips(); toast('已刪除');
+  } else if (b.id === 'exportBtn') {
+    exportMonth($('exportMonth').value);
+  }
+});
+['expense', 'income'].forEach((t) => $('newCat-' + t).addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.querySelector(`[data-add="${t}"]`).click();
+}));
+
+// ===== 匯出 Excel（.xlsx，自己產生，不需連網） =====
+const enc = new TextEncoder();
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files) { // files: [{name, data: string}]，不壓縮
+  const parts = [], central = []; let offset = 0;
+  files.forEach((f) => {
+    const name = enc.encode(f.name), body = enc.encode(f.data), crc = crc32(body);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true);
+    h.setUint32(18, body.length, true); h.setUint32(22, body.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, body);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+    c.setUint32(20, body.length, true); c.setUint32(24, body.length, true); c.setUint16(28, name.length, true);
+    c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30 + name.length + body.length;
+  });
+  const cdSize = central.reduce((s, a) => s + a.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xmlEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+const colName = (i) => String.fromCharCode(65 + i);
+// cell: 字串 / 數字 / {v: 數字, s: 樣式編號}
+function sheetXml(rows, widths) {
+  const cols = `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+  const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => {
+    const ref = colName(c) + (r + 1);
+    if (cell === '' || cell == null) return '';
+    if (typeof cell === 'object') return `<c r="${ref}" s="${cell.s}"><v>${cell.v}</v></c>`;
+    if (typeof cell === 'number') return `<c r="${ref}" s="2"><v>${cell}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"${r === 0 ? ' s="1"' : ''}><is><t>${xmlEsc(cell)}</t></is></c>`;
+  }).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${body}</sheetData></worksheet>`;
+}
+function buildXlsx(ym) {
+  const recs = monthRecords(ym).slice().reverse(); // 舊到新
+  const toSerial = (ds) => { const [y, m, d] = ds.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000); };
+  const detail = [['日期', '收入／支出', '分類', '金額', '幣別', '備註'],
+    ...recs.map((r) => [{ v: toSerial(r.date), s: 3 }, r.type === 'income' ? '收入' : '支出', r.category, r.amount, CURRENCIES[r.currency], r.note || ''])];
+  const t = totalsFor(recs);
+  const summary = [['幣別', '收入', '支出', '結餘'],
+    ...Object.keys(CURRENCIES).filter((c) => t[c]).map((c) => [CURRENCIES[c], t[c].income, t[c].expense, t[c].balance])];
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+  return makeZip([
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="明細" sheetId="1" r:id="rId1"/><sheet name="月總額" sheetId="2" r:id="rId2"/></sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'xl/styles.xml', data: styles },
+    { name: 'xl/worksheets/sheet1.xml', data: sheetXml(detail, [12, 11, 12, 14, 8, 30]) },
+    { name: 'xl/worksheets/sheet2.xml', data: sheetXml(summary, [10, 14, 14, 14]) },
+  ]);
+}
+async function exportMonth(ym) {
+  if (!ym) return;
+  if (!monthRecords(ym).length) { toast('這個月沒有紀錄'); return; }
+  const blob = buildXlsx(ym), filename = `記帳_${ym}.xlsx`;
+  const file = new File([blob], filename, { type: blob.type });
+  const touch = matchMedia('(pointer: coarse)').matches;
+  let done = false;
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: filename }); done = true; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  if (!done) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  if (!data.exportedMonths.includes(ym)) { data.exportedMonths.push(ym); saveData(); }
+  renderSettings(); renderBanner(); toast('已匯出 ' + filename);
+}
+
+// ===== 啟動 =====
+resetForm();
+renderBanner();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
